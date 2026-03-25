@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Хантер Chat</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+        body{background:linear-gradient(135deg,#0a0f1a,#0f172a);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px}
+        .chat-app{width:100%;max-width:800px;height:90vh;background:#1e1e2f;border-radius:32px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5)}
+        .chat-header{background:linear-gradient(135deg,#dc2626,#7c2d12);padding:16px 20px;color:white;display:flex;justify-content:space-between;align-items:center}
+        .chat-header h1{font-size:20px}
+        .online-status{display:flex;align-items:center;gap:6px;font-size:12px;background:rgba(255,255,255,0.2);padding:4px 12px;border-radius:20px}
+        .online-dot{width:8px;height:8px;background:#10b981;border-radius:50%;animation:pulse 2s infinite}
+        @keyframes pulse{0%{opacity:0.5}50%{opacity:1}100%{opacity:0.5}}
+        .user-panel{background:#2d2d3a;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #3d3d4a}
+        .current-user{display:flex;align-items:center;gap:10px}
+        .user-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#dc2626,#7c2d12);display:flex;align-items:center;justify-content:center;font-size:18px}
+        .user-name{color:white;font-weight:500}
+        .settings-icon{color:#aaa;cursor:pointer;font-size:20px}
+        .messages-container{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+        .message{display:flex;gap:10px;animation:fadeIn 0.3s}
+        .message-own{justify-content:flex-end}
+        .message-other{justify-content:flex-start}
+        .message-bubble{max-width:70%;padding:10px 14px;border-radius:18px;word-wrap:break-word}
+        .message-own .message-bubble{background:linear-gradient(135deg,#dc2626,#7c2d12);color:white;border-radius:18px 18px 4px 18px}
+        .message-other .message-bubble{background:#2d2d3a;color:#e0e0e0;border-radius:18px 18px 18px 4px}
+        .message-info{font-size:11px;color:#888;margin-top:4px;display:flex;gap:8px}
+        .message-own .message-info{justify-content:flex-end}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+        .input-area{padding:16px 20px;background:#2d2d3a;border-top:1px solid #3d3d4a}
+        .input-wrapper{display:flex;gap:12px}
+        .message-input{flex:1;padding:12px 18px;border:none;border-radius:28px;background:#1e1e2f;color:white;font-size:14px;outline:none}
+        .message-input:focus{box-shadow:0 0 0 2px #dc2626}
+        .send-btn{background:linear-gradient(135deg,#dc2626,#7c2d12);border:none;padding:12px 24px;border-radius:28px;color:white;font-weight:600;cursor:pointer}
+        .modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;align-items:center;justify-content:center}
+        .modal.active{display:flex}
+        .modal-content{background:#1e1e2f;border-radius:32px;padding:24px;width:90%;max-width:350px}
+        .modal-title{color:white;font-size:20px;margin-bottom:20px}
+        .modal-input{width:100%;padding:12px;background:#2d2d3a;border:1px solid #3d3d4a;border-radius:16px;color:white;margin-bottom:16px;outline:none}
+        .modal-btn{width:100%;padding:12px;background:linear-gradient(135deg,#dc2626,#7c2d12);border:none;border-radius:28px;color:white;font-weight:600;cursor:pointer}
+        .close-modal{background:#2d2d3a;margin-top:8px}
+        .room-info{background:#2d2d3a;padding:8px 12px;border-radius:16px;font-size:11px;color:#aaa;text-align:center;margin-top:8px;cursor:pointer}
+        .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#1e1e2f;color:white;padding:10px 20px;border-radius:40px;font-size:13px;z-index:1100}
+    </style>
+</head>
+<body>
+<div class="chat-app">
+    <div class="chat-header"><h1>💬 Хантер Chat</h1><div class="online-status"><div class="online-dot"></div><span id="onlineCount">0</span></div></div>
+    <div class="user-panel"><div class="current-user"><div class="user-avatar" id="currentAvatar">🤠</div><div class="user-name" id="currentUserName">Загрузка...</div></div><div class="settings-icon" onclick="openProfileModal()">⚙️</div></div>
+    <div class="messages-container" id="messagesContainer"></div>
+    <div class="input-area"><div class="input-wrapper"><input type="text" class="message-input" id="messageInput" placeholder="Сообщение..." onkeypress="if(event.key==='Enter') sendMessage()"><button class="send-btn" onclick="sendMessage()">📤</button></div><div class="room-info" onclick="copyLink()">🔗 Нажми, чтобы скопировать ссылку</div></div>
+</div>
+<div id="profileModal" class="modal"><div class="modal-content"><div class="modal-title">👤 Профиль</div><input type="text" id="userNameInput" class="modal-input" placeholder="Имя"><input type="text" id="userAvatarInput" class="modal-input" placeholder="Эмодзи"><button class="modal-btn" onclick="saveProfile()">💾 Сохранить</button><button class="modal-btn close-modal" onclick="closeProfileModal()">Закрыть</button></div></div>
+<script>
+const ROOM_ID="HUNTER_MAIN";
+let currentUser={id:null,name:"",avatar:"🤠"},users={},messages=[],myId=null;
+function genId(){return Math.random().toString(36).substring(2,10)+Date.now()}
+function escapeHtml(s){return s?s.replace(/[&<>]/g,function(m){return m==='&'?'&amp;':m==='<'?'&lt;':m==='>'?'&gt;':m}):''}
+function toast(t){let d=document.createElement('div');d.className='toast';d.innerText=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2000)}
+function loadData(){try{let u=localStorage.getItem('users_'+ROOM_ID);if(u)users=JSON.parse(u);else users={};let m=localStorage.getItem('msgs_'+ROOM_ID);if(m)messages=JSON.parse(m);else messages=[]}catch(e){}}
+function saveUsers(){try{localStorage.setItem('users_'+ROOM_ID,JSON.stringify(users))}catch(e){}}
+function saveMsgs(){try{if(messages.length>500)messages=messages.slice(-500);localStorage.setItem('msgs_'+ROOM_ID,JSON.stringify(messages))}catch(e){}}
+function loadProfile(){let id=localStorage.getItem('uid');if(id)currentUser.id=id;else{currentUser.id=genId();localStorage.setItem('uid',currentUser.id)}myId=currentUser.id;let n=localStorage.getItem('uname');currentUser.name=n?n:"Гость_"+currentUser.id.slice(0,4);let a=localStorage.getItem('uavatar');currentUser.avatar=a?a:"🤠";document.getElementById('userNameInput').value=currentUser.name;document.getElementById('userAvatarInput').value=currentUser.avatar}
+function saveProfile(){let n=document.getElementById('userNameInput').value.trim();let a=document.getElementById('userAvatarInput').value.trim();if(n){currentUser.name=n;localStorage.setItem('uname',n)}if(a){currentUser.avatar=a;localStorage.setItem('uavatar',a)}if(users[currentUser.id]){users[currentUser.id].name=currentUser.name;users[currentUser.id].avatar=currentUser.avatar;users[currentUser.id].lastSeen=Date.now();saveUsers()}updateUI();closeProfileModal();toast('✅ Сохранено')}
+function openProfileModal(){document.getElementById('userNameInput').value=currentUser.name;document.getElementById('userAvatarInput').value=currentUser.avatar;document.getElementById('profileModal').classList.add('active')}
+function closeProfileModal(){document.getElementById('profileModal').classList.remove('active')}
+function sendMessage(){let inp=document.getElementById('messageInput');let t=inp.value.trim();if(!t)return;messages.push({id:genId(),userId:myId,userName:currentUser.name,userAvatar:currentUser.avatar,text:t,timestamp:Date.now()});saveMsgs();if(users[myId]){users[myId].lastSeen=Date.now();saveUsers()}renderMsgs();inp.value='';updateUI()}
+function renderMsgs(){let c=document.getElementById('messagesContainer');if(!c)return;c.innerHTML='';if(messages.length===0){c.innerHTML='<div class="message message-other"><div class="message-bubble">💬 Напиши первое сообщение!</div></div>'}messages.forEach(msg=>{let own=msg.userId===myId;let t=new Date(msg.timestamp).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});let d=document.createElement('div');d.className=`message ${own?'message-own':'message-other'}`;d.innerHTML=`<div class="message-bubble">${!own?`<strong>${msg.userAvatar||'👤'} ${escapeHtml(msg.userName||'Гость')}</strong><br>`:''}${escapeHtml(msg.text)}<div class="message-info"><span>${t}</span></div></div>`;c.appendChild(d)});c.scrollTop=c.scrollHeight}
+function updateUI(){document.getElementById('currentUserName').innerText=currentUser.name;document.getElementById('currentAvatar').innerText=currentUser.avatar;let now=Date.now(),cnt=0;for(let id in users){if(now-users[id].lastSeen<60000)cnt++}document.getElementById('onlineCount').innerText=cnt+' онлайн'}
+function register(){users[myId]={name:currentUser.name,avatar:currentUser.avatar,lastSeen:Date.now()};saveUsers()}
+function copyLink(){let l=window.location.href;navigator.clipboard.writeText(l).then(()=>toast('🔗 Ссылка скопирована! Отправь друзьям')).catch(()=>toast(l))}
+let pollInterval=null;
+function startPoll(){if(pollInterval)clearInterval(pollInterval);pollInterval=setInterval(()=>{if(users[myId]){users[myId].lastSeen=Date.now();users[myId].name=currentUser.name;users[myId].avatar=currentUser.avatar;saveUsers()}else register();loadData();renderMsgs();updateUI()},2000)}
+function cleanup(){setInterval(()=>{let n=Date.now(),ch=false;for(let id in users){if(n-users[id].lastSeen>300000){delete users[id];ch=true}}if(ch){saveUsers();updateUI()}},30000)}
+function init(){loadData();loadProfile();register();updateUI();renderMsgs();startPoll();cleanup();toast('✅ Чат загружен! Отправь ссылку друзьям')}
+init();
+</script>
+</body>
+</html>
